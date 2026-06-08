@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NHR 馬達節能監控平台 · 名間第一加壓站</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{
+ --bg:#08152c;--panel:linear-gradient(180deg,rgba(14,34,68,.55),rgba(8,21,44,.5));--solid:#0e2244;
+ --border:#1f5b9c;--bdim:rgba(31,91,156,.5);--accent:#7cd4ff;--line:#41a6ff;
+ --label:#cfe6ff;--text:#6fa8dc;--dim:#43689a;
+ --ok:#22C55E;--warn:#F59E0B;--crit:#EF4444;--info:#22D3EE;--violet:#a78bfa;
+ --mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace;--sans:system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--label);font-family:var(--sans);line-height:1.6;
+ background-image:linear-gradient(rgba(40,110,190,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(40,110,190,.06) 1px,transparent 1px);background-size:26px 26px}
+.wrap{max-width:1200px;margin:0 auto;padding:16px 16px 64px;display:flex;flex-direction:column;gap:14px}
+.top{display:flex;align-items:center;gap:12px;padding:12px 16px;background:rgba(8,18,38,.85);border:1px solid var(--border);border-radius:11px}
+.logo{font-family:var(--mono);font-weight:800;font-size:22px;color:var(--crit);letter-spacing:1px}
+.top .t1{font-size:15px;font-weight:700}.top .t2{font-size:11px;color:var(--text)}
+.top .clk{margin-left:auto;text-align:right;font-family:var(--mono);font-size:12px;color:var(--text)}
+.top .clk .t{font-size:18px;color:var(--label)}.live{color:var(--ok)}
+.card{background:var(--panel);border:1px solid var(--bdim);border-radius:11px}
+.ch{display:flex;align-items:baseline;gap:9px;padding:10px 14px;border-bottom:1px solid var(--bdim)}
+.ch .n{font-family:var(--mono);font-size:11px;color:var(--accent);border:1px solid var(--border);border-radius:5px;padding:2px 7px}
+.ch h2{font-family:var(--mono);font-size:14px;font-weight:700;margin:0;color:var(--label)}
+.ch .sub{font-size:11px;color:var(--dim);margin-left:auto;text-align:right;max-width:50%}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+@media(max-width:820px){.kpis{grid-template-columns:repeat(2,1fr)}}
+.kpi{padding:12px 14px}.kpi .l{font-size:11px;color:var(--label)}.kpi .e{font-size:8.5px;color:var(--dim);letter-spacing:.5px;text-transform:uppercase}
+.kpi .v{font-family:var(--mono);font-size:25px;font-weight:700;margin-top:5px;line-height:1}.kpi .u{font-size:11px;color:var(--text);margin-left:2px}
+.kpi .f{font-size:10px;color:var(--dim);margin-top:5px}
+/* data tier badges */
+.tag{font-family:var(--mono);font-size:9px;padding:1px 6px;border-radius:4px;white-space:nowrap;letter-spacing:.04em}
+.tag-live{background:rgba(34,211,238,.16);color:var(--info)}
+.tag-model{background:rgba(167,139,250,.16);color:var(--violet)}
+.tag-gap{background:rgba(244,115,107,.13);color:var(--crit);border:1px dashed var(--crit)}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:10.5px;color:var(--dim);padding:4px 2px}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+/* solver */
+.solver{display:grid;grid-template-columns:1fr 1.2fr;gap:18px;padding:16px}
+@media(max-width:860px){.solver{grid-template-columns:1fr}}
+.lbl{font-size:12px;font-weight:600;color:var(--label);margin:2px 0 4px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{font-family:var(--mono);font-size:11.5px;background:var(--solid);color:var(--text);border:1px solid var(--border);border-radius:7px;padding:6px 11px;cursor:pointer}
+.seg button.on{background:var(--line);color:#04203f;border-color:var(--accent);font-weight:700}
+.demand{font-family:var(--mono);font-size:38px;font-weight:700;color:var(--accent);line-height:1;margin-top:8px}
+.demand .u{font-size:13px;color:var(--dim)}
+input[type=range]{-webkit-appearance:none;width:100%;height:6px;border-radius:6px;margin:14px 0 4px;background:linear-gradient(90deg,#0e7c8a,var(--accent))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:#fff;border:3px solid var(--accent);cursor:pointer}
+.rl{display:flex;justify-content:space-between;font-family:var(--mono);font-size:10px;color:var(--dim)}
+.tgl{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:12px;color:var(--text);cursor:pointer}
+.tgl .sw{width:36px;height:20px;border-radius:20px;background:var(--border);position:relative;transition:.2s}
+.tgl .sw::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.2s}
+.tgl.on .sw{background:#0e7c8a}.tgl.on .sw::after{left:18px;background:var(--accent)}
+.opcmd{background:linear-gradient(150deg,rgba(124,212,255,.10),var(--solid));border:1px solid var(--border);border-radius:10px;padding:13px 15px}
+.opcmd .l2{font-family:var(--mono);font-size:10px;color:var(--accent);letter-spacing:.12em;text-transform:uppercase}
+.opcmd .big{font-size:15px;color:var(--label);font-weight:600;margin-top:5px;line-height:1.5}.opcmd .big b{color:var(--accent);font-family:var(--mono)}
+.rgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:11px}
+.rcell{background:var(--solid);border:1px solid var(--bdim);border-radius:9px;padding:10px}
+.rcell .l{font-size:10px;color:var(--dim)}.rcell .v{font-family:var(--mono);font-size:20px;font-weight:700;margin-top:2px}
+.bars{display:flex;flex-direction:column;gap:7px;margin-top:11px}
+.bar{display:grid;grid-template-columns:70px 1fr 96px;align-items:center;gap:9px}
+.bar .nm{font-family:var(--mono);font-size:12px;color:var(--text)}
+.bar .tr{height:20px;background:#06182f;border:1px solid var(--bdim);border-radius:6px;overflow:hidden}
+.bar .fl{height:100%;background:linear-gradient(90deg,#0e7c8a,var(--accent));transition:width .35s}
+.bar.off .fl{background:var(--border)}.bar .mt{font-family:var(--mono);font-size:11px;color:var(--dim);text-align:right}
+.bar.off .nm,.bar.off .mt{opacity:.45}
+.reasons{margin-top:11px;font-size:11.5px;color:var(--text)}.reasons li{margin:3px 0}
+.cmpbox{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;margin-top:11px;background:var(--solid);border:1px dashed var(--border);border-radius:9px;padding:11px}
+.cmpbox .h{font-size:10px;color:var(--dim)}.cmpbox .cfg{font-family:var(--mono);font-size:12px;color:var(--label)}.cmpbox .m{font-family:var(--mono);font-size:10.5px;color:var(--text)}
+.cmpbox .ar{color:var(--accent);font-size:18px}.cmpbox .rec .cfg{color:var(--accent)}
+.savepill{font-size:11.5px;color:var(--ok);background:rgba(34,197,94,.10);border:1px solid #2c6b53;border-radius:8px;padding:9px 11px;margin-top:9px}
+.savepill.z{color:var(--warn);border-color:var(--warn);background:rgba(245,158,11,.08)}
+.warnpill{font-size:11.5px;color:var(--warn);background:rgba(245,158,11,.08);border:1px solid var(--warn);border-radius:8px;padding:9px 11px;margin-top:9px}
+/* pumps */
+.pgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:14px}
+@media(max-width:860px){.pgrid{grid-template-columns:repeat(2,1fr)}}
+.pcard{background:var(--solid);border:1px solid var(--bdim);border-radius:10px;padding:12px;position:relative;overflow:hidden}
+.pcard::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--info)}
+.pcard.ok::before{background:var(--ok)}.pcard.warn::before{background:var(--warn)}.pcard.bad::before{background:var(--crit)}
+.pcard .id{font-family:var(--mono);font-weight:700;font-size:14px;color:var(--label)}
+.pcard .role{font-size:11px;color:var(--text);margin-top:2px}
+.pcard .hz{font-family:var(--mono);font-size:22px;font-weight:700;color:var(--accent);margin-top:6px}.pcard .hz small{font-size:11px;color:var(--dim)}
+.prow{display:flex;justify-content:space-between;font-size:11px;margin-top:4px;color:var(--text)}.prow b{font-family:var(--mono);color:var(--label)}
+.pmeter{margin-top:8px;font-size:10.5px;color:var(--crit);display:flex;align-items:center;gap:5px}
+/* gap cards */
+.gaps{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:14px}
+@media(max-width:860px){.gaps{grid-template-columns:repeat(2,1fr)}}
+.gap{background:rgba(244,115,107,.06);border:1px dashed var(--crit);border-radius:10px;padding:12px}
+.gap .t{font-family:var(--mono);font-size:12.5px;color:var(--crit);font-weight:700}
+.gap .e{font-size:11px;color:var(--text);margin-top:5px}.gap .s{font-size:10px;color:var(--crit);margin-top:7px;font-family:var(--mono)}
+/* charts/tables */
+.chart{position:relative;height:300px;padding:12px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:860px){.two{grid-template-columns:1fr}}
+table{width:100%;border-collapse:collapse;font-size:12px}th,td{padding:7px 10px;text-align:center;border-bottom:1px solid var(--bdim)}
+th{font-family:var(--mono);font-size:10.5px;color:var(--accent);background:rgba(8,21,44,.4)}td{color:var(--text)}td b{color:var(--label);font-family:var(--mono)}th.l,td.l{text-align:left}
+.dq{font-family:var(--mono);font-size:9.5px;padding:1px 6px;border-radius:4px}
+.dq.actual{background:rgba(34,197,94,.14);color:var(--ok)}.dq.filled{background:rgba(245,158,11,.14);color:var(--warn)}
+.dq.reference{background:rgba(34,211,238,.14);color:var(--info)}.dq.missing{background:rgba(244,115,107,.14);color:var(--crit)}.dq.abnormal{background:rgba(244,115,107,.14);color:var(--crit)}
+.rule{padding:10px 12px;border-bottom:1px solid var(--bdim)}.rule .t{font-family:var(--mono);font-size:12px;color:var(--accent);font-weight:700}.rule .d{font-size:11.5px;color:var(--text);margin-top:3px}
+.cav{display:flex;gap:9px;padding:9px 12px;font-size:11.5px}.cav .lv{font-family:var(--mono);font-size:9px;padding:1px 6px;border-radius:4px;height:fit-content}
+.cav.bad .lv{background:rgba(244,115,107,.16);color:var(--crit)}.cav.warn .lv{background:rgba(245,158,11,.16);color:var(--warn)}.cav.info .lv{background:rgba(34,211,238,.16);color:var(--info)}
+.cav .t{color:var(--label);font-weight:600}.cav .d{color:var(--text)}
+.field{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--bdim);font-size:12px;color:var(--text)}
+.field input{font-family:var(--mono);width:96px;background:#06182f;border:1px solid var(--border);color:var(--accent);border-radius:6px;padding:6px 8px;text-align:right}
+.foot{text-align:center;font-size:10.5px;color:var(--dim);font-family:var(--mono);padding:8px}
+.banner{font-size:11px;color:var(--text);background:rgba(34,211,238,.06);border:1px solid var(--border);border-radius:9px;padding:9px 13px}
+</style></head>
+<body><div class="wrap">
+
+<div class="top"><span class="logo">NHR</span>
+ <div><div class="t1">名間第一加壓站 <span style="font-family:var(--mono);color:var(--accent);font-size:11px">WTP-MJ01</span></div>
+ <div class="t2">台水第四區 · 南投營運所 · 4 泵 → 名間二配水池（300mm 主 / 400mm 輔）</div></div>
+ <div class="clk"><div class="live" id="conn">● 連線中…</div><div class="t" id="clk">--:--:--</div><div>資料窗口 2025/03/21–07/10</div></div></div>
+
+<div class="banner">📊 資料分層：<span class="tag tag-live">即時SCADA</span> 水位/壓力/各泵頻率·狀態 ·
+ <span class="tag tag-model">模型推估</span> 由現場曲線推估之單泵性能 ·
+ <span class="tag tag-gap">需取得</span> 單泵流量/電表/感測器(目前無)。本頁僅呈現真實資料格式內之數據。</div>
+
+<div class="kpis" id="kpis"></div>
+
+<!-- 01 SOLVER -->
+<div class="card"><div class="ch"><span class="n">01</span><h2>操作員模式：情境 → 操作建議</h2>
+ <span class="sub">選時段與需求水量，平台由 4 泵×40–60Hz 現場曲線窮舉最省組合，輸出一句可執行指令。</span></div>
+ <div class="solver">
+  <div>
+   <div class="lbl">目前時段（台電計費）</div><div class="seg" id="touseg"></div>
+   <div class="lbl" style="margin-top:12px">目前／預估需求水量</div>
+   <div class="demand" id="dval">8,000<span class="u"> CMD/日</span></div>
+   <input type="range" id="demand" min="0" max="14000" step="100" value="8000">
+   <div class="rl"><span>0</span><span>7,000</span><span>14,000</span></div>
+   <div class="seg" id="presets" style="margin-top:12px"></div>
+   <div class="tgl" id="p1tgl"><div class="sw"></div><div>允許啟用 150HP P1（備用·已衰退）</div></div>
+   <div class="lbl" style="margin-top:14px">目前實際運轉 <span class="tag tag-live">即時SCADA</span></div>
+   <div id="curstate" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"></div>
+  </div>
+  <div>
+   <div class="opcmd"><div class="l2">建議操作指令</div><div class="big" id="opcmd">—</div></div>
+   <div class="rgrid">
+    <div class="rcell"><div class="l">建議供水量</div><div class="v" style="color:var(--accent)" id="rq">0<span style="font-size:11px"> CMD</span></div></div>
+    <div class="rcell"><div class="l">總用電功率</div><div class="v" id="rkw">0<span style="font-size:11px"> kW</span></div></div>
+    <div class="rcell"><div class="l">單位電耗</div><div class="v" style="color:var(--warn)" id="rse">—</div></div></div>
+   <div class="bars" id="bars"></div>
+   <div id="warn"></div>
+   <div class="cmpbox" id="cmpbox" style="display:none"></div><div id="savep"></div>
+   <ul class="reasons" id="reasons"></ul>
+  </div>
+ </div></div>
+
+<!-- PUMP STATUS -->
+<div class="card"><div class="ch"><span class="n">·</span><h2>機組狀態</h2>
+ <span class="sub">頻率/狀態為即時SCADA；性能為現場曲線推估；單泵實測需裝錶。</span></div>
+ <div class="pgrid" id="pumps"></div></div>
+
+<!-- DATA GAPS -->
+<div class="card"><div class="ch"><span class="n">!</span><h2>資料缺口（需取得的數據）</h2>
+ <span class="sub">下列數據目前無來源，無法上前端；裝設後平台自動點亮單機實測診斷。</span></div>
+ <div class="gaps" id="gaps"></div></div>
+
+<!-- 02 CURVE -->
+<div class="card"><div class="ch"><span class="n">02</span><h2>泵浦效能曲線檢視器</h2><span class="sub">出廠 vs 現場：H–Q / BHP / EFF，可切 4 台。</span></div>
+ <div style="padding:0 14px"><div class="seg" id="pumpseg" style="margin-top:12px"></div></div>
+ <div class="chart" style="height:340px"><canvas id="curveC"></canvas></div></div>
+
+<!-- 03 CROSSOVER -->
+<div class="card"><div class="ch"><span class="n">03</span><h2>同馬力效率對比與交叉點</h2><span class="sub">150HP@2,600、100HP@3,400 CMD 出現效率交叉。</span></div>
+ <div class="two" style="padding:14px">
+  <div class="card"><div class="ch"><h2 style="font-size:12px">150HP · P1 vs P2 現場效率</h2></div><div class="chart"><canvas id="c150"></canvas></div></div>
+  <div class="card"><div class="ch"><h2 style="font-size:12px">100HP · P3 vs P4 現場效率</h2></div><div class="chart"><canvas id="c100"></canvas></div></div></div></div>
+
+<!-- 04 TRENDS -->
+<div class="card"><div class="ch"><span class="n">04</span><h2>每日趨勢與月度驗證</h2><span class="sub">5/5 15:30 起優化；模型與台電帳單高度吻合。</span></div>
+ <div class="chart" style="height:240px"><canvas id="dailyC"></canvas></div>
+ <div class="two" style="padding:0 14px 14px">
+  <div class="card"><div class="ch"><h2 style="font-size:12px">月度單位電耗：實測 vs 模型</h2></div><div class="chart"><canvas id="monC"></canvas></div></div>
+  <div class="card"><div class="ch"><h2 style="font-size:12px">模型驗證</h2></div>
+   <table><thead><tr><th class="l">情境</th><th class="l">配置</th><th>kW</th><th>kWh/m³</th></tr></thead><tbody id="valb"></tbody></table></div></div></div>
+
+<!-- 05 TARIFF -->
+<div class="card"><div class="ch"><span class="n">05</span><h2>電價與碳排計算器</h2><span class="sub">台電高壓三段式(114/10/1)；碳係數 114年度 0.467（產業 0.466）。</span></div>
+ <div class="two" style="padding:14px">
+  <div><div class="lbl">參數（夏月，可調）</div>
+   <div class="field"><label>尖峰 16:00–22:00</label><input id="tp" type="number" step="0.01"></div>
+   <div class="field"><label>半尖峰 09–16 & 22–24</label><input id="th" type="number" step="0.01"></div>
+   <div class="field"><label>離峰 00–09</label><input id="to" type="number" step="0.01"></div>
+   <div class="field"><label>碳係數 kgCO₂e/度</label><input id="tc" type="number" step="0.001"></div>
+   <div class="lbl" style="margin-top:12px">月用電（度，預設 5 月台電帳單拆分示意）</div>
+   <div class="field"><label>尖峰</label><input id="up" type="number" step="100"></div>
+   <div class="field"><label>半尖峰</label><input id="uh" type="number" step="100"></div>
+   <div class="field"><label>離峰</label><input id="uo" type="number" step="100"></div>
+   <div class="field"><label>契約容量 瓩 × 223.6</label><input id="uc" type="number" step="10"></div></div>
+  <div><div class="card" style="padding:14px"><div id="costout" style="font-family:var(--mono)"></div></div>
+   <p style="font-size:10.5px;color:var(--dim);margin-top:8px">本站作業習慣「尖峰」(0730–1400+1700–2230)≠台電計費尖峰(僅16–22)。把日間用電對齊計費半尖峰可再降費。</p></div></div></div>
+
+<!-- 06 RULES -->
+<div class="card"><div class="ch"><span class="n">06</span><h2>操作規則與資料限制</h2></div>
+ <div class="two" style="padding:0">
+  <div><div id="rules"></div></div>
+  <div style="border-left:1px solid var(--bdim)"><div id="cavs"></div></div></div></div>
+
+<!-- SOURCES -->
+<div class="card"><div class="ch"><span class="n">·</span><h2>資料來源與品質（治理）</h2><span class="sub">三層資料架構；逐段標 actual/filled/reference/missing。</span></div>
+ <div style="padding:6px 14px 14px;overflow-x:auto"><table><thead><tr><th class="l">資料段</th><th class="l">來源</th><th>品質</th><th class="l">備註</th></tr></thead><tbody id="srcb"></tbody></table></div></div>
+
+<div class="foot">資料管線：MySQL（量測+曲線+規則）→ <b style="color:var(--text)">api.php</b>（解析·計算·建議）→ 本頁 HTML 串接 ｜ 接上 PHP 後以伺服器資料覆蓋</div>
+</div>
+
+<script>
+const FALLBACK = {"field": {"P1_150HP": [{"Hz": 40, "H": 79.0, "Q": 434.4, "BHP": 35.43, "EFF": 14.76, "kW": 31.35, "SE": 1.7322}, {"Hz": 41, "H": 79.0, "Q": 855.6, "BHP": 38.1, "EFF": 27.99, "kW": 33.72, "SE": 0.9458}, {"Hz": 42, "H": 79.2, "Q": 1149.6, "BHP": 41.21, "EFF": 33.68, "kW": 36.47, "SE": 0.7613}, {"Hz": 43, "H": 80.2, "Q": 1327.2, "BHP": 43.75, "EFF": 37.09, "kW": 38.72, "SE": 0.7001}, {"Hz": 44, "H": 80.5, "Q": 1545.6, "BHP": 47.14, "EFF": 40.24, "kW": 41.72, "SE": 0.6478}, {"Hz": 45, "H": 80.9, "Q": 1843.2, "BHP": 50.81, "EFF": 44.74, "kW": 44.96, "SE": 0.5855}, {"Hz": 46, "H": 81.1, "Q": 2107.2, "BHP": 54.76, "EFF": 47.57, "kW": 48.46, "SE": 0.5519}, {"Hz": 47, "H": 81.2, "Q": 2330.4, "BHP": 58.15, "EFF": 49.6, "kW": 51.46, "SE": 0.53}, {"Hz": 48, "H": 81.3, "Q": 2553.6, "BHP": 62.11, "EFF": 50.95, "kW": 54.96, "SE": 0.5166}, {"Hz": 49, "H": 81.3, "Q": 2726.4, "BHP": 65.78, "EFF": 51.37, "kW": 58.21, "SE": 0.5124}, {"Hz": 50, "H": 81.2, "Q": 2932.8, "BHP": 69.17, "EFF": 52.48, "kW": 61.21, "SE": 0.5009}, {"Hz": 51, "H": 81.3, "Q": 3144.0, "BHP": 72.81, "EFF": 53.52, "kW": 64.43, "SE": 0.4918}, {"Hz": 52, "H": 81.5, "Q": 3295.2, "BHP": 76.76, "EFF": 53.33, "kW": 67.93, "SE": 0.4947}, {"Hz": 53, "H": 81.8, "Q": 3463.2, "BHP": 81.28, "EFF": 53.13, "kW": 71.93, "SE": 0.4985}, {"Hz": 54, "H": 81.6, "Q": 3626.4, "BHP": 85.24, "EFF": 53.57, "kW": 75.43, "SE": 0.4992}, {"Hz": 55, "H": 83.1, "Q": 3796.8, "BHP": 89.19, "EFF": 53.93, "kW": 78.93, "SE": 0.4989}, {"Hz": 56, "H": 83.2, "Q": 3921.6, "BHP": 93.71, "EFF": 53.08, "kW": 82.93, "SE": 0.5075}, {"Hz": 57, "H": 83.5, "Q": 4072.8, "BHP": 97.67, "EFF": 53.08, "kW": 86.43, "SE": 0.5093}, {"Hz": 58, "H": 83.6, "Q": 4221.6, "BHP": 101.62, "EFF": 52.94, "kW": 89.93, "SE": 0.5112}, {"Hz": 59, "H": 83.7, "Q": 4382.4, "BHP": 106.14, "EFF": 52.68, "kW": 93.93, "SE": 0.5144}, {"Hz": 60, "H": 83.8, "Q": 4430.4, "BHP": 107.84, "EFF": 52.48, "kW": 95.43, "SE": 0.517}], "P2_150HP": [{"Hz": 40, "H": 78.9, "Q": 280.8, "BHP": 35.9, "EFF": 9.41, "kW": 31.77, "SE": 2.7153}, {"Hz": 41, "H": 78.9, "Q": 288.0, "BHP": 38.47, "EFF": 9.0, "kW": 34.04, "SE": 2.837}, {"Hz": 42, "H": 78.9, "Q": 276.0, "BHP": 40.73, "EFF": 8.15, "kW": 36.04, "SE": 3.1342}, {"Hz": 43, "H": 78.9, "Q": 316.8, "BHP": 43.27, "EFF": 8.81, "kW": 38.29, "SE": 2.9008}, {"Hz": 44, "H": 77.5, "Q": 403.2, "BHP": 44.97, "EFF": 10.59, "kW": 39.8, "SE": 2.3688}, {"Hz": 45, "H": 79.5, "Q": 849.6, "BHP": 46.38, "EFF": 22.2, "kW": 41.04, "SE": 1.1594}, {"Hz": 46, "H": 79.2, "Q": 1320.0, "BHP": 49.49, "EFF": 32.2, "kW": 43.8, "SE": 0.7963}, {"Hz": 47, "H": 79.0, "Q": 1922.4, "BHP": 54.57, "EFF": 42.42, "kW": 48.29, "SE": 0.6029}, {"Hz": 48, "H": 77.3, "Q": 2395.2, "BHP": 59.94, "EFF": 47.09, "kW": 53.04, "SE": 0.5315}, {"Hz": 49, "H": 82.0, "Q": 2719.2, "BHP": 64.46, "EFF": 52.73, "kW": 57.04, "SE": 0.5035}, {"Hz": 50, "H": 82.0, "Q": 3048.0, "BHP": 69.54, "EFF": 54.79, "kW": 61.54, "SE": 0.4846}, {"Hz": 51, "H": 82.6, "Q": 3292.8, "BHP": 72.99, "EFF": 56.81, "kW": 64.59, "SE": 0.4708}, {"Hz": 52, "H": 83.6, "Q": 3566.4, "BHP": 78.64, "EFF": 57.8, "kW": 69.59, "SE": 0.4683}, {"Hz": 53, "H": 83.8, "Q": 3878.4, "BHP": 82.59, "EFF": 59.909, "kW": 73.09, "SE": 0.4523}, {"Hz": 54, "H": 83.9, "Q": 4185.6, "BHP": 87.11, "EFF": 61.45, "kW": 77.09, "SE": 0.442}, {"Hz": 55, "H": 84.0, "Q": 4447.2, "BHP": 91.63, "EFF": 62.15, "kW": 81.09, "SE": 0.4376}, {"Hz": 56, "H": 84.1, "Q": 4749.6, "BHP": 96.71, "EFF": 62.96, "kW": 85.58, "SE": 0.4325}, {"Hz": 57, "H": 83.8, "Q": 5023.2, "BHP": 102.36, "EFF": 62.69, "kW": 90.58, "SE": 0.4328}, {"Hz": 58, "H": 84.0, "Q": 5268.0, "BHP": 108.01, "EFF": 62.45, "kW": 95.58, "SE": 0.4355}, {"Hz": 59, "H": 84.2, "Q": 5534.4, "BHP": 113.66, "EFF": 62.5, "kW": 100.58, "SE": 0.4362}, {"Hz": 60, "H": 84.2, "Q": 5791.2, "BHP": 119.31, "EFF": 62.3, "kW": 105.58, "SE": 0.4376}], "P3_100HP": [{"Hz": 40, "H": 78.9, "Q": 336.0, "BHP": 28.01, "EFF": 14.43, "kW": 24.85, "SE": 1.7747}, {"Hz": 41, "H": 79.1, "Q": 391.2, "BHP": 29.79, "EFF": 15.83, "kW": 26.42, "SE": 1.6212}, {"Hz": 42, "H": 79.3, "Q": 734.4, "BHP": 32.07, "EFF": 27.68, "kW": 28.45, "SE": 0.9297}, {"Hz": 43, "H": 79.7, "Q": 1053.6, "BHP": 34.44, "EFF": 37.17, "kW": 30.55, "SE": 0.6959}, {"Hz": 44, "H": 80.1, "Q": 1401.6, "BHP": 37.32, "EFF": 45.85, "kW": 33.1, "SE": 0.5669}, {"Hz": 45, "H": 80.3, "Q": 1694.4, "BHP": 40.14, "EFF": 51.67, "kW": 35.61, "SE": 0.5043}, {"Hz": 46, "H": 80.4, "Q": 1941.6, "BHP": 42.88, "EFF": 55.5, "kW": 38.04, "SE": 0.4702}, {"Hz": 47, "H": 80.7, "Q": 2222.4, "BHP": 46.26, "EFF": 59.1, "kW": 41.03, "SE": 0.4431}, {"Hz": 48, "H": 80.8, "Q": 2431.2, "BHP": 49.22, "EFF": 60.83, "kW": 43.66, "SE": 0.431}, {"Hz": 49, "H": 81.2, "Q": 2721.6, "BHP": 52.94, "EFF": 63.63, "kW": 46.96, "SE": 0.4141}, {"Hz": 50, "H": 81.9, "Q": 3016.8, "BHP": 57.16, "EFF": 65.89, "kW": 50.7, "SE": 0.4034}, {"Hz": 51, "H": 82.2, "Q": 3297.6, "BHP": 60.59, "EFF": 68.2, "kW": 53.75, "SE": 0.3912}, {"Hz": 52, "H": 82.6, "Q": 3573.6, "BHP": 64.45, "EFF": 69.81, "kW": 57.17, "SE": 0.3839}, {"Hz": 53, "H": 83.5, "Q": 3744.0, "BHP": 68.17, "EFF": 69.91, "kW": 60.47, "SE": 0.3876}, {"Hz": 54, "H": 83.8, "Q": 3952.8, "BHP": 71.96, "EFF": 70.17, "kW": 63.83, "SE": 0.3876}, {"Hz": 55, "H": 83.7, "Q": 4156.8, "BHP": 75.71, "EFF": 70.06, "kW": 67.16, "SE": 0.3877}, {"Hz": 56, "H": 83.8, "Q": 4344.0, "BHP": 79.13, "EFF": 70.12, "kW": 70.19, "SE": 0.3878}, {"Hz": 57, "H": 83.8, "Q": 4555.2, "BHP": 82.91, "EFF": 70.18, "kW": 73.54, "SE": 0.3875}, {"Hz": 58, "H": 83.9, "Q": 4735.2, "BHP": 86.81, "EFF": 69.77, "kW": 77.0, "SE": 0.3903}, {"Hz": 59, "H": 84.0, "Q": 4896.0, "BHP": 91.12, "EFF": 68.8, "kW": 80.83, "SE": 0.3962}, {"Hz": 60, "H": 83.9, "Q": 4946.4, "BHP": 92.48, "EFF": 68.41, "kW": 82.03, "SE": 0.398}], "P4_100HP": [{"Hz": 40, "H": 78.8, "Q": 1171.2, "BHP": 28.54, "EFF": 49.93, "kW": 25.32, "SE": 0.5188}, {"Hz": 41, "H": 80.0, "Q": 1411.2, "BHP": 31.45, "EFF": 54.72, "kW": 27.9, "SE": 0.4744}, {"Hz": 42, "H": 80.2, "Q": 1629.6, "BHP": 34.2, "EFF": 58.25, "kW": 30.34, "SE": 0.4468}, {"Hz": 43, "H": 80.3, "Q": 1850.4, "BHP": 36.81, "EFF": 61.53, "kW": 32.65, "SE": 0.4235}, {"Hz": 44, "H": 80.4, "Q": 2112.0, "BHP": 39.91, "EFF": 64.86, "kW": 35.4, "SE": 0.4023}, {"Hz": 45, "H": 80.7, "Q": 2352.0, "BHP": 43.14, "EFF": 67.06, "kW": 38.27, "SE": 0.3905}, {"Hz": 46, "H": 81.0, "Q": 2594.4, "BHP": 46.47, "EFF": 68.93, "kW": 41.22, "SE": 0.3813}, {"Hz": 47, "H": 81.2, "Q": 2796.0, "BHP": 49.63, "EFF": 69.73, "kW": 44.02, "SE": 0.3779}, {"Hz": 48, "H": 81.6, "Q": 2971.2, "BHP": 52.57, "EFF": 70.3, "kW": 46.63, "SE": 0.3767}, {"Hz": 49, "H": 82.0, "Q": 3117.6, "BHP": 55.44, "EFF": 70.3, "kW": 49.18, "SE": 0.3786}, {"Hz": 50, "H": 82.3, "Q": 3266.4, "BHP": 58.69, "EFF": 69.82, "kW": 52.06, "SE": 0.3825}, {"Hz": 51, "H": 82.7, "Q": 3434.4, "BHP": 62.27, "EFF": 69.54, "kW": 55.24, "SE": 0.386}, {"Hz": 52, "H": 82.8, "Q": 3597.6, "BHP": 65.29, "EFF": 69.54, "kW": 57.91, "SE": 0.3864}, {"Hz": 53, "H": 83.3, "Q": 3794.4, "BHP": 68.91, "EFF": 69.92, "kW": 61.13, "SE": 0.3866}, {"Hz": 54, "H": 82.1, "Q": 3914.4, "BHP": 72.26, "EFF": 67.8, "kW": 64.1, "SE": 0.393}, {"Hz": 55, "H": 83.9, "Q": 4027.2, "BHP": 75.61, "EFF": 68.12, "kW": 67.07, "SE": 0.3997}, {"Hz": 56, "H": 83.9, "Q": 4176.0, "BHP": 79.63, "EFF": 67.07, "kW": 70.63, "SE": 0.4059}, {"Hz": 57, "H": 84.0, "Q": 4327.2, "BHP": 83.25, "EFF": 66.56, "kW": 73.85, "SE": 0.4096}, {"Hz": 58, "H": 83.8, "Q": 4452.0, "BHP": 87.12, "EFF": 65.28, "kW": 77.28, "SE": 0.4166}, {"Hz": 59, "H": 83.9, "Q": 4581.6, "BHP": 90.77, "EFF": 64.56, "kW": 80.52, "SE": 0.4218}, {"Hz": 60, "H": 83.7, "Q": 4636.8, "BHP": 92.25, "EFF": 64.13, "kW": 81.83, "SE": 0.4235}]}, "factory": {"150HP": [{"H": 201.5, "Q": 0, "BHP": 130.89, "EFF": 0.0}, {"H": 182.45, "Q": 1912.3, "BHP": 131.22, "EFF": 40.53}, {"H": 143.14, "Q": 4068.52, "BHP": 139.59, "EFF": 63.6}, {"H": 100.23, "Q": 6520.93, "BHP": 135.63, "EFF": 73.46}, {"H": 82.39, "Q": 6969.16, "BHP": 131.68, "EFF": 66.47}, {"H": 63.2, "Q": 7146.74, "BHP": 125.8, "EFF": 54.73}], "100HP": [{"H": 159.3, "Q": 0, "BHP": 82.75, "EFF": 0.0}, {"H": 140.93, "Q": 1998.95, "BHP": 86.98, "EFF": 49.37}, {"H": 110.4, "Q": 3581.65, "BHP": 87.15, "EFF": 69.16}, {"H": 80.52, "Q": 4818.03, "BHP": 85.33, "EFF": 69.31}, {"H": 61.08, "Q": 5338.21, "BHP": 80.07, "EFF": 62.08}, {"H": 21.17, "Q": 6045.46, "BHP": 64.87, "EFF": 30.07}]}, "meta": {"P1_150HP": {"label": "150HP P1", "hp": 150, "eff": 0.843, "pipe": "400mm", "role": "備用", "roleHz": null, "status": "現場衰退 −2539 CMD", "statusType": "bad", "factory": "150HP"}, "P2_150HP": {"label": "150HP P2", "hp": 150, "eff": 0.843, "pipe": "400mm", "role": "日間保底", "roleHz": 55, "status": "現場衰退 −1178 CMD", "statusType": "warn", "factory": "150HP"}, "P3_100HP": {"label": "100HP P3", "hp": 100, "eff": 0.841, "pipe": "300mm", "role": "夜間主要 / 全天", "roleHz": 57, "status": "正常 +128 CMD", "statusType": "ok", "factory": "100HP"}, "P4_100HP": {"label": "100HP P4", "hp": 100, "eff": 0.841, "pipe": "300mm", "role": "夜間輔助", "roleHz": 51, "status": "正常 +181 CMD", "statusType": "ok", "factory": "100HP"}}, "order": ["P1_150HP", "P2_150HP", "P3_100HP", "P4_100HP"], "crossover": {"150HP": 2600, "100HP": 3400}, "tiers": [{"name": "離峰", "q": 5000, "pumps": 1, "q300": 3300, "q400": 1200}, {"name": "半尖峰", "q": 10000, "pumps": 2, "q300": 8000, "q400": 1500}, {"name": "尖峰", "q": 13300, "pumps": 3, "q300": 11600, "q400": 2100}], "monthly": [{"m": "3月", "flow": 258932, "kwh_tp": 99040, "kwh_tw": null, "se_tp": 0.382, "se_tw": null, "phase": "改善前"}, {"m": "4月", "flow": 254456, "kwh_tp": 97360, "kwh_tw": 122509, "se_tp": 0.383, "se_tw": 0.481, "phase": "改善前"}, {"m": "5月", "flow": 266230, "kwh_tp": 91280, "kwh_tw": 112610, "se_tp": 0.343, "se_tw": 0.423, "phase": "改善後"}], "validation": [{"sc": "改善前", "cfg": "P1@60 + P3@60 + P4@60", "kw": 259.3, "q": 14014, "se": 0.444, "ref": "台電 3/4月 0.382–0.383"}, {"sc": "改善後·日間", "cfg": "P2@55 + P3@57 + P4@51", "kw": 209.9, "q": 12437, "se": 0.405, "ref": "—"}, {"sc": "改善後·夜間", "cfg": "P3@60 + P4@51", "kw": 137.3, "q": 8381, "se": 0.393, "ref": "—"}, {"sc": "改善後·加權", "cfg": "日 62% / 夜 38%", "kw": null, "q": null, "se": 0.4, "ref": "台電 5月 0.343"}], "daily": [["03/21", 6161, 1393, 7554, null], ["03/22", 6793, 1513, 8306, null], ["03/23", 7032, 1555, 8587, null], ["03/24", 8112, 1620, 9732, null], ["03/25", 6911, 1454, 8365, null], ["03/26", 8400, 1624, 10024, null], ["03/27", 8301, 1625, 9926, null], ["03/28", 8339, 1609, 9948, null], ["03/29", 7858, 1575, 9433, null], ["03/30", 7242, 1533, 8775, 3883.5], ["03/31", 6162, 1372, 7534, 3883.5], ["04/01", 2978, 714, 3692, 3883.5], ["04/02", 6826, 1493, 8319, 3959], ["04/03", 6683, 1510, 8193, 3868], ["04/04", 7020, 1543, 8563, 4037], ["04/05", 6485, 1443, 7928, 3779], ["04/06", 6882, 1469, 8351, 3931], ["04/07", 5863, 1360, 7223, 3466], ["04/08", 6518, 1439, 7957, 3755], ["04/09", 5719, 1247, 6966, 3245], ["04/10", 6823, 1424, 8247, 3919], ["04/11", 7267, 1531, 8798, 4178], ["04/12", 6878, 1499, 8377, 3969], ["04/13", 6691, 1417, 8108, 3802], ["04/14", 6213, 1385, 7598, 3618], ["04/15", 6326, 1425, 7751, 3702], ["04/16", 7315, 1484, 8799, 4116], ["04/17", 7311, 1514, 8825, 4197], ["04/18", 7723, 1554, 9277, 4394], ["04/19", 8122, 1590, 9712, 4579], ["04/20", 7862, 1606, 9468, 4490], ["04/21", 7611, 1586, 9197, 4347], ["04/22", 8124, 1603, 9727, 4556], ["04/23", 7823, 1553, 9376, 4395], ["04/24", 7308, 1499, 8807, 4140], ["04/25", 7140, 1510, 8650, 4105], ["04/26", 8382, 1641, 10023, 4707], ["04/27", 8016, 1628, 9644, 4551], ["04/28", 7046, 1479, 8525, 4015], ["04/29", 7630, 1560, 9190, 4317], ["04/30", 7603, 1562, 9165, 4315], ["05/01", 7990, 1600, 9590, 4514], ["05/02", 8200, 1643, 9843, 4644], ["05/03", 8586, 1721, 10307, 4834], ["05/04", 8264, 1701, 9965, 4708], ["05/05", 7685, 1538, 9223, 4184], ["05/06", 7415, 1546, 8961, 3845], ["05/07", 6568, 1442, 8010, 3374], ["05/08", 6439, 1442, 7881, 3336], ["05/09", 6573, 1475, 8048, 3406], ["05/10", 6390, 1439, 7829, 3284], ["05/11", 6001, 1371, 7372, 3062], ["05/12", 6293, 1421, 7714, 3195], ["05/13", 6326, 1446, 7772, 3187], ["05/14", 6592, 1461, 8053, 3297], ["05/15", 6943, 1517, 8460, 3477], ["05/16", 7503, 1585, 9088, 3752], ["05/17", 7475, 1611, 9086, 3751], ["05/18", 7259, 1577, 8836, 3656], ["05/19", 7433, 1567, 9000, 3713], ["05/20", 7868, 1616, 9484, 3937], ["05/21", 7995, 1620, 9615, 3971], ["05/22", 7970, 1616, 9586, 3955], ["05/23", 7832, 1613, 9445, 3866], ["05/24", 7298, 1568, 8866, 3620], ["05/25", 6606, 1468, 8074, 3268], ["05/26", 6414, 1447, 7861, 3166], ["05/27", 6242, 1416, 7658, 3088], ["05/28", 5959, 1317, 7276, 2960], ["05/29", 6037, 1370, 7407, 2978], ["05/30", 6297, 1467, 7764, 3150], ["05/31", 6574, 1519, 8093, 3304], ["06/01", 7307, 1614, 8921, 3167], ["06/02", 6495, 1497, 7992, 3167], ["06/03", 5807, 1345, 7152, 3167], ["06/04", 5853, 1363, 7216, 3158], ["06/05", 5840, 1338, 7178, 2909], ["06/06", 5818, 1371, 7189, 2916], ["06/07", 6264, 1425, 7689, 3137], ["06/08", 6083, 1433, 7516, 3057], ["06/09", 5947, 1407, 7354, 2991], ["06/10", 6042, 1362, 7404, 3036], ["06/11", 6675, 1478, 8153, 3321], ["06/12", 6401, 1429, 7830, 3184], ["06/13", 5707, 1344, 7051, 2863], ["06/14", 6274, 1428, 7702, 3156], ["06/15", 6200, 1433, 7633, 3124], ["06/16", 5849, 1359, 7208, 2931], ["06/17", 6254, 1375, 7629, 3104], ["06/18", 4512, 1189, 5701, 2327], ["06/19", 5890, 1341, 7231, 2936], ["06/20", 5263, 1255, 6518, 2654], ["06/21", 5408, 1276, 6684, 2906], ["06/22", 5959, 1342, 7301, 2810], ["06/23", 5914, 1359, 7273, 2965], ["06/24", 6339, 1372, 7711, 3161], ["06/25", 6072, 1367, 7439, 3027], ["06/26", 5667, 1275, 6942, 2842], ["06/27", 5859, 1375, 7234, 2939], ["06/28", 6322, 1357, 7679, 3151], ["06/29", 6440, 1356, 7796, 3193], ["06/30", 6646, 1392, 8038, 3299], ["07/01", 7269, 1497, 8766, 3593], ["07/02", 7378, 1549, 8927, 3648], ["07/03", 7408, 1437, 8845, 3673], ["07/04", 7200, 1470, 8670, 3552], ["07/05", 5946, 1398, 7344, 2905], ["07/06", 5481, 1182, 6663, 2776], ["07/07", 5623, 1290, 6913, 2819], ["07/08", 5489, 1297, 6786, 2748], ["07/09", 5277, 1184, 6461, 2628], ["07/10", 5292, 1190, 6482, 2635]], "tariff": {"peak": 9.39, "halfpeak": 5.85, "offpeak": 2.53, "basic": 223.6, "co2": 0.467, "note": "夏月(5/16–10/15)；尖峰16-22、半尖峰09-16&22-24、離峰00-09；單位 元/度，基本電費 元/瓩。"}, "best": [{"p": "150HP P1", "q60": 4430, "se60": 0.517, "minSE": "51Hz / 0.492", "peakEff": "55Hz / 53.9%"}, {"p": "150HP P2", "q60": 5791, "se60": 0.438, "minSE": "56Hz / 0.432", "peakEff": "56Hz / 63.0%"}, {"p": "100HP P3", "q60": 4946, "se60": 0.398, "minSE": "52Hz / 0.384", "peakEff": "57Hz / 70.2%"}, {"p": "100HP P4", "q60": 4637, "se60": 0.423, "minSE": "48Hz / 0.377", "peakEff": "48Hz / 70.3%"}], "nightP3Hz": 57, "nightNote": "夜間 100HP 主底頻率本平台暫定 57Hz（與報告控制邏輯、P3 峰值效率 57Hz 一致，且較省電）；惟尖離峰時段配置圖另出現 60Hz 保底版本，此 57/60Hz 差異尚待向廠商／現場確認，確認前請以此暫定值試算。", "tou": [{"k": "離峰", "time": "00:00–09:00", "rateKey": "offpeak"}, {"k": "半尖峰", "time": "09:00–16:00, 22:00–24:00", "rateKey": "halfpeak"}, {"k": "尖峰", "time": "16:00–22:00", "rateKey": "peak"}], "opRules": [{"t": "同馬力擇優（150HP）", "d": "需求跨過 2,600 CMD 時，150HP 優先選 P2 不選 P1（P2 高流量效率較佳；P1 已衰退、列備用）。"}, {"t": "同馬力擇優（100HP）", "d": "需求跨過 3,400 CMD 時，100HP 優先選 P3 不選 P4；低於此值 P4 較佳（P4 低流量峰效率約 70%）。"}, {"t": "最有價值的確定性法則", "d": "相近出水量下，用 P2@55Hz 取代 P1@60Hz：兩者約 4,430–4,450 CMD 幾乎等流量，但 P2@55Hz 少約 15% 輸入功率。"}, {"t": "日間主底", "d": "日間高流量以 P2@55Hz 保底，再依需求疊加 100HP；避免動用 P1。"}, {"t": "夜間主力", "d": "夜間以 100HP 組承接：P3 為主（暫定 57Hz）、P4 為輔（51Hz）；100HP 在現場狀況下健康、效率高。"}, {"t": "避開低頻死區", "d": "150HP P2 在 45Hz 以下效率極低（約 8–22%），勿當低流量調速主機；該段列為低可信度區。"}, {"t": "水位觸發", "d": "依名一／名二水池水位帶啟停泵；水位低於啟動帶啟泵、高於停止帶停泵。"}, {"t": "站級健康指標", "d": "每日單位電耗 7 日中位數：≤0.40 為良好；爬回 0.42 以上＝效能退化提醒；回到 0.47＝視為退回改善前。"}, {"t": "計費端再優化", "d": "本站排程『尖峰』(早 0730–1400＋晚 1700–2230) 係作業習慣定義；台電計費尖峰僅 16–22，將日間用電移至計費半尖峰可再降費。"}], "caveats": [{"lv": "warn", "t": "夜間 100HP 頻率 57/60Hz 版本差異", "d": "報告文字寫 57Hz、時段配置圖像 60Hz；平台暫定 57Hz，待廠商確認後定版。"}, {"lv": "bad", "t": "無單泵獨立計量", "d": "僅站級台電帳單＋台水監控錶＋管線流量；單泵電力為由現場曲線推估，無法做單機劣化診斷。"}, {"lv": "warn", "t": "兩錶讀值不一致", "d": "台水監控錶高於台電帳單（4月 122,509 vs 97,360；5月 112,610 vs 91,280），單位電耗基準差約 0.09，原因待釐清。"}, {"lv": "warn", "t": "100HP 出廠基準設備對應", "d": "100HP 出廠基準文件勞務名稱為『新街淨水場2號機』，需確認與本站為同型／移裝，否則僅作參考曲線。"}, {"lv": "info", "t": "資料版本", "d": "3–5月流量原始檔僅完整至 5/12，後段由統計檔補齊；現場曲線為一次性實測非連續監測。"}]};
+const API='../php/api.php';
+const $=s=>document.querySelector(s);
+const fmt=(n,d=0)=>Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const COL={accent:'#7cd4ff',line:'#41a6ff',amber:'#F59E0B',ok:'#22C55E',crit:'#EF4444',violet:'#a78bfa',dim:'#6fa8dc',grid:'rgba(65,166,255,.18)'};
+let DATA=FALLBACK, connected=false;
+
+async function getJSON(action,extra=''){ const r=await fetch(`${API}?action=${action}${extra}`); if(!r.ok)throw 0; return r.json(); }
+
+/* clock */
+function tick(){const n=new Date(),p=x=>String(x).padStart(2,'0');$('#clk').textContent=`${p(n.getHours())}:${p(n.getMinutes())}:${p(n.getSeconds())}`;}
+setInterval(tick,1000);tick();
+
+/* ---- KPI ---- */
+function renderKPI(){
+ const m=DATA.monthly,apr=m[1],may=m[2],t=DATA.tariff;
+ const seDrop=apr.se_tp-may.se_tp, annFlow=(m.reduce((a,b)=>a+b.flow,0)/3)*12, kwhSaved=seDrop*annFlow;
+ const blended=t.peak*0.25+t.halfpeak*0.35+t.offpeak*0.40, costSaved=kwhSaved*blended, co2Saved=kwhSaved*t.co2/1000;
+ const cards=[
+  ['單位電耗 台電','UNIT ENERGY',may.se_tp.toFixed(3),'kWh/m³','var(--ok)','4月0.383→5月0.343'],
+  ['模型預測·改善後','MODEL','0.400','kWh/m³','var(--accent)','vs基準0.444(−9.8%)'],
+  ['5月台電用電','POWER',fmt(may.kwh_tp),'kWh','var(--label)','出水反增至'+fmt(may.flow)],
+  ['節能率','SAVING',((apr.se_tp-may.se_tp)/apr.se_tp*100).toFixed(1),'%','var(--ok)','5月 vs 4月'],
+  ['估計年省電費','EST. 估算',('$'+fmt(costSaved/1000)+'k'),'','var(--warn)','≈'+fmt(co2Saved)+' 噸CO₂/年·估算'],
+ ];
+ $('#kpis').innerHTML=cards.map(c=>`<div class="card kpi"><div class="l">${c[0]}</div><div class="e">${c[1]}</div>
+  <div><span class="v" style="color:${c[4]}">${c[2]}</span><span class="u">${c[3]}</span></div><div class="f">${c[5]}</div></div>`).join('');
+}
+
+/* ---- SOLVER ---- */
+const STATES={}; let allowP1=false, curTOU=2;
+const TOU=[{k:'離峰',rk:'offpeak'},{k:'半尖峰',rk:'halfpeak'},{k:'尖峰',rk:'peak'}];
+const TIERMAP={'離峰':5000,'半尖峰':10000,'尖峰':13300};
+const curState={P1_150HP:null,P2_150HP:55,P3_100HP:57,P4_100HP:51};
+function buildStates(){DATA.order.forEach(k=>{STATES[k]=DATA.field[k].map(p=>({hz:p.Hz,Q:p.Q,kW:p.kW,SE:p.SE}));});}
+function tierOf(q){return q<=5000?'離峰':q<=10000?'半尖峰':'尖峰';}
+function expectAt(k,hz){const a=STATES[k];let o=a[a.length-1];if(hz<=a[0].hz)o=a[0];else for(let i=0;i<a.length-1;i++){if(a[i].hz<=hz&&hz<=a[i+1].hz){const t=(hz-a[i].hz)/(a[i+1].hz-a[i].hz);o={hz,Q:a[i].Q+t*(a[i+1].Q-a[i].Q),kW:a[i].kW+t*(a[i+1].kW-a[i].kW)};break;}}return o;}
+function solve(demand){
+ if(demand<=0)return{sel:{},Q:0,kW:0,SE:null};
+ const ps=DATA.order.filter(k=>allowP1||k!=='P1_150HP');
+ const opts=ps.map(k=>[null,...STATES[k]]);let best=null;
+ (function rec(i,Q,kW,pick){if(i===ps.length){if(Q>=demand){if(!best||kW<best.kW-1e-6||(Math.abs(kW-best.kW)<1e-6&&Q<best.Q))best={Q,kW,pick:pick.slice()};}return;}
+  for(const s of opts[i]){pick.push(s);rec(i+1,Q+(s?s.Q:0),kW+(s?s.kW:0),pick);pick.pop();}})(0,0,0,[]);
+ if(!best){let Q=0,kW=0,pick=[];ps.forEach(k=>{const s=STATES[k][STATES[k].length-1];pick.push(s);Q+=s.Q;kW+=s.kW;});best={Q,kW,pick,over:true};}
+ const sel={};ps.forEach((k,i)=>{if(best.pick[i])sel[k]=best.pick[i];});
+ return{sel,Q:best.Q,kW:best.kW,SE:best.Q>0?best.kW*24/best.Q:null,over:best.over};
+}
+function curCfg(){let Q=0,kW=0,any=false,sel={};DATA.order.forEach(k=>{const hz=curState[k];if(hz){any=true;const e=expectAt(k,hz);sel[k]={hz,Q:e.Q,kW:e.kW};Q+=e.Q;kW+=e.kW;}});return{Q,kW,SE:Q>0?kW*24/Q:null,sel,any};}
+function renderSolve(){
+ const demand=+$('#demand').value;$('#dval').innerHTML=fmt(demand)+'<span class="u"> CMD/日</span>';
+ const r=solve(demand),on=Object.keys(r.sel).length,rate=DATA.tariff[TOU[curTOU].rk];
+ $('#rq').innerHTML=fmt(r.Q)+'<span style="font-size:11px"> CMD</span>';
+ $('#rkw').innerHTML=fmt(r.kW,1)+'<span style="font-size:11px"> kW</span>';
+ $('#rse').textContent=r.SE?r.SE.toFixed(3):'—';
+ $('#bars').innerHTML=DATA.order.map(k=>{const s=r.sel[k],q=s?s.Q:0,w=Math.min(100,q/6000*100);
+  return `<div class="bar ${s?'':'off'}"><span class="nm">${DATA.meta[k].label.split(' ')[1]}</span>
+   <div class="tr"><div class="fl" style="width:${w}%"></div></div><span class="mt">${s?s.hz+'Hz·'+fmt(q):'停機'}</span></div>`;}).join('');
+ const list=DATA.order.filter(k=>r.sel[k]).map(k=>k.split('_')[0]+' <b>'+r.sel[k].hz+'Hz</b>').join(' ＋ ');
+ const nf=(r.sel.P3_100HP&&TOU[curTOU].k==='離峰')?' <span class="tag tag-gap">P3夜間頻率待確認</span>':'';
+ $('#opcmd').innerHTML = demand<=0?'請設定時段與需求水量。':
+  `目前為〔${TOU[curTOU].k}〕時段（台電 <b>${rate.toFixed(2)}</b> 元/度）。建議運轉：${list}，預估 <b>${fmt(r.kW,1)}</b> kW、單位電耗 <b>${r.SE?r.SE.toFixed(3):'—'}</b> kWh/m³。${nf}`;
+ const wp=$('#warn');
+ if(r.over)wp.innerHTML='<div class="warnpill">⚠ 需求超過機組60Hz總供水能力，已顯示全機上限；實務需評估增設機組。</div>';
+ else if(r.sel.P1_150HP)wp.innerHTML='<div class="warnpill">⚠ 此解動用備用且衰退的 P1，建議改以 P2＋100HP 滿足需求。</div>';
+ else wp.innerHTML='';
+ // compare current
+ const c=curCfg();const cb=$('#cmpbox');
+ if(c.any){cb.style.display='grid';
+  cb.innerHTML=`<div><div class="h">目前操作</div><div class="cfg">${DATA.order.filter(k=>c.sel[k]).map(k=>k.split('_')[0]+'@'+c.sel[k].hz).join(' + ')||'全停'}</div><div class="m">${fmt(c.kW,1)} kW · ${fmt(c.Q)} CMD${c.SE?' · '+c.SE.toFixed(3):''}</div></div>
+   <div class="ar">→</div><div class="rec"><div class="h">建議操作</div><div class="cfg">${DATA.order.filter(k=>r.sel[k]).map(k=>k.split('_')[0]+'@'+r.sel[k].hz).join(' + ')}</div><div class="m">${fmt(r.kW,1)} kW · ${fmt(r.Q)} CMD${r.SE?' · '+r.SE.toFixed(3):''}</div></div>`;
+  const sp=$('#savep');
+  if(c.Q<demand-50)sp.innerHTML=`<div class="savepill z">目前供水約 ${fmt(c.Q)} CMD 低於需求；請先確認足量。</div>`;
+  else{const sv=c.kW-r.kW,pct=c.kW>0?sv/c.kW*100:0; sp.innerHTML=sv>0.5?`<div class="savepill">改採建議可省 ${fmt(sv,1)} kW（${pct.toFixed(1)}%）、SEC ${c.SE.toFixed(3)}→${r.SE.toFixed(3)}。</div>`:'<div class="savepill z">目前已接近或優於此建議，維持即可。</div>';}
+ }else cb.style.display='none';
+ // reasons
+ const li=[];li.push(`目前〔${TOU[curTOU].k}〕，台電 ${rate.toFixed(2)} 元/度。`);
+ li.push(`需求約 ${fmt(demand)} CMD（${tierOf(demand)}層級），需 ${on} 台。`);
+ if(r.sel.P2_150HP&&!r.sel.P1_150HP)li.push('需求>2,600 CMD，150HP 選效率較佳的 P2、不啟用已衰退的 P1。');
+ if(r.sel.P3_100HP&&r.sel.P4_100HP)li.push('100HP 雙機分流：P3 偏高流量、P4 偏低流量。');
+ li.push('各泵頻率取「滿足供水下總軸功率最低」之點，避免無效做功。');
+ $('#reasons').innerHTML=demand<=0?'':'<div style="font-size:10px;color:var(--dim);letter-spacing:.1em">為什麼這樣建議</div>'+li.map(x=>'<li>'+x+'</li>').join('');
+}
+function buildCur(){$('#curstate').innerHTML=DATA.order.map(k=>{const cur=curState[k];
+ let o=`<option value="0"${!cur?' selected':''}>停機</option>`;for(let h=40;h<=60;h++)o+=`<option value="${h}"${cur===h?' selected':''}>${h}Hz</option>`;
+ return `<select data-k="${k}" style="font-family:var(--mono);font-size:11px;background:#06182f;color:var(--accent);border:1px solid var(--border);border-radius:6px;padding:4px">${o}</select>`;}).join('');
+ document.querySelectorAll('#curstate select').forEach(s=>s.onchange=()=>{curState[s.dataset.k]=+s.value||null;renderSolve();});}
+
+/* ---- PUMP STATUS (live + model-estimate + gap) ---- */
+function renderPumps(){
+ $('#pumps').innerHTML=DATA.order.map(k=>{const m=DATA.meta[k];const run=k!=='P1_150HP';const hz=run?curState[k]:null;const e=run?expectAt(k,hz):null;
+  return `<div class="pcard ${m.statusType}"><div class="id">${m.label}</div><div class="role">${m.role} · ${m.status}</div>
+   <div class="hz">${run?hz:'—'}<small>${run?' Hz':' 備用'}</small> <span class="tag tag-live">即時</span></div>
+   <div class="prow"><span>出水量 <span class="tag tag-model">推估</span></span><b>${e?fmt(e.Q)+' CMD':'—'}</b></div>
+   <div class="prow"><span>用電 <span class="tag tag-model">推估</span></span><b>${e?fmt(e.kW,1)+' kW':'—'}</b></div>
+   <div class="prow"><span>單位電耗 <span class="tag tag-model">推估</span></span><b>${e?(e.kW*24/e.Q).toFixed(3):'—'}</b></div>
+   <div class="pmeter">🔒 單泵實測(流量/功率/軸溫/振動)：需裝錶</div></div>`;}).join('');
+}
+function renderGaps(){const g=[['單泵流量計','每台實際出水量、單機水力效率'],['單泵電表(功率)','每台實際用電、單機單位電耗'],['軸承溫度感測器','機械劣化早期預警'],['振動感測器','不平衡/軸承/空蝕偵測']];
+ $('#gaps').innerHTML=g.map(x=>`<div class="gap"><div class="t">${x[0]}</div><div class="e">可啟用：${x[1]}</div><div class="s">狀態：需取得此數據</div></div>`).join('');}
+
+/* ---- CHARTS ---- */
+Chart.defaults.color=COL.dim;Chart.defaults.font.size=11;Chart.defaults.font.family="ui-monospace,monospace";
+let curveC,c150,c100,dailyC,monC;
+function drawCurve(k){const f=DATA.field[k],fac=DATA.factory[DATA.meta[k].factory];
+ const ds=[{label:'現場H-Q',data:f.map(p=>({x:p.Q,y:p.H})),borderColor:COL.accent,yAxisID:'yH',pointRadius:1.5,tension:.3,borderWidth:2},
+  {label:'出廠H-Q',data:fac.map(p=>({x:p.Q,y:p.H})),borderColor:COL.accent,borderDash:[5,4],yAxisID:'yH',pointRadius:0,borderWidth:1.2,tension:.3},
+  {label:'現場EFF',data:f.map(p=>({x:p.Q,y:p.EFF})),borderColor:COL.amber,yAxisID:'yE',pointRadius:1.5,tension:.3,borderWidth:2},
+  {label:'出廠EFF',data:fac.map(p=>({x:p.Q,y:p.EFF})),borderColor:COL.amber,borderDash:[5,4],yAxisID:'yE',pointRadius:0,borderWidth:1.2,tension:.3},
+  {label:'現場BHP',data:f.map(p=>({x:p.Q,y:p.BHP})),borderColor:COL.ok,yAxisID:'yH',pointRadius:0,borderWidth:1.4,tension:.3}];
+ const cfg={type:'line',data:{datasets:ds},options:{maintainAspectRatio:false,interaction:{mode:'nearest',intersect:false},
+  plugins:{legend:{labels:{boxWidth:12,font:{size:10}}}},
+  scales:{x:{type:'linear',title:{display:true,text:'出水量 Q (CMD)'},grid:{color:COL.grid}},
+   yH:{position:'left',title:{display:true,text:'揚程m / BHP'},grid:{color:COL.grid},min:0},
+   yE:{position:'right',title:{display:true,text:'效率%'},grid:{drawOnChartArea:false},min:0,max:80}}}};
+ if(curveC)curveC.destroy();curveC=new Chart($('#curveC'),cfg);}
+function effPair(k1,k2,el,old){const f1=DATA.field[k1],f2=DATA.field[k2];
+ const cfg={type:'line',data:{datasets:[
+  {label:k1.split('_')[0],data:f1.map(p=>({x:p.Q,y:p.EFF})),borderColor:COL.accent,pointRadius:0,borderWidth:2,tension:.3},
+  {label:k2.split('_')[0],data:f2.map(p=>({x:p.Q,y:p.EFF})),borderColor:COL.amber,pointRadius:0,borderWidth:2,tension:.3}]},
+  options:{maintainAspectRatio:false,plugins:{legend:{labels:{boxWidth:12,font:{size:10}}}},
+  scales:{x:{type:'linear',title:{display:true,text:'Q (CMD)'},grid:{color:COL.grid}},y:{title:{display:true,text:'效率%'},grid:{color:COL.grid},min:0,max:80}}}};
+ if(old)old.destroy();return new Chart($(el),cfg);}
+function drawDaily(){const d=DATA.daily.filter(r=>r[4]!=null).map(r=>({x:r[0],y:+(r[4]/r[3]).toFixed(4)}));
+ const cfg={type:'line',data:{datasets:[{label:'單位電耗 kWh/m³',data:d,borderColor:COL.accent,pointRadius:0,borderWidth:1.6,tension:.25}]},
+  options:{maintainAspectRatio:false,plugins:{legend:{display:false},annotation:{}},
+  scales:{x:{type:'category',ticks:{maxTicksLimit:12,font:{size:9}},grid:{display:false}},y:{grid:{color:COL.grid},suggestedMin:0.33,suggestedMax:0.5}}}};
+ if(dailyC)dailyC.destroy();dailyC=new Chart($('#dailyC'),cfg);}
+function drawMonthly(){const m=DATA.monthly;
+ const cfg={type:'bar',data:{labels:m.map(x=>x.m),datasets:[
+  {label:'台電帳單',data:m.map(x=>x.se_tp),backgroundColor:COL.accent},
+  {label:'台水監控錶',data:m.map(x=>x.se_tw),backgroundColor:COL.amber},
+  {label:'模型',data:[0.444,0.444,0.400],type:'line',borderColor:COL.ok,borderDash:[5,4],pointRadius:3,borderWidth:1.5}]},
+  options:{maintainAspectRatio:false,plugins:{legend:{labels:{boxWidth:12,font:{size:10}}}},scales:{y:{grid:{color:COL.grid},min:0,suggestedMax:0.5}}}};
+ if(monC)monC.destroy();monC=new Chart($('#monC'),cfg);}
+
+/* ---- tables / rules / sources ---- */
+function renderVal(){const v=DATA.validation;$('#valb').innerHTML=v.map(r=>`<tr><td class="l">${r.sc}</td><td class="l" style="font-family:var(--mono);font-size:10.5px">${r.cfg}</td><td><b>${r.kw??'—'}</b></td><td><b>${r.se}</b></td></tr>`).join('');}
+function renderRules(){$('#rules').innerHTML=DATA.opRules.map(r=>`<div class="rule"><div class="t">${r.t}</div><div class="d">${r.d}</div></div>`).join('');
+ $('#cavs').innerHTML=DATA.caveats.map(c=>`<div class="cav ${c.lv}"><span class="lv">${c.lv}</span><div><span class="t">${c.t}</span><div class="d">${c.d}</div></div></div>`).join('');}
+const SOURCES=[['300/400流量 03/21–05/11','原始.xls','actual','有效僅到05/11'],['300/400流量 05/12–05/31','統計檔','filled','由統計檔補值'],['300/400流量 06/01–07/10','6_7月.xls','actual','品質乾淨'],['每日總用電','集合錶/統計','actual','3/21裝錶;04/01假影剔除'],['月度用電(台電/台水)','台電/台水錶','actual','兩錶差約0.09待釐清'],['4泵現場曲線','現場抓取/報告p4','field_test','一次性實測'],['出廠曲線','試車PDF','reference','100HP對應待確認'],['電價/碳排','台電/能源署','actual','114/10/1;碳0.467'],['單泵流量/電力/軸溫/振動','(無)','missing','需裝單泵流量計+電表+感測器']];
+function renderSrc(){$('#srcb').innerHTML=SOURCES.map(s=>`<tr><td class="l">${s[0]}</td><td class="l">${s[1]}</td><td><span class="dq ${s[2]}">${s[2]}</span></td><td class="l">${s[3]}</td></tr>`).join('');}
+
+/* ---- tariff calc ---- */
+function calcCost(){const t=DATA.tariff;const p=+$('#tp').value,h=+$('#th').value,o=+$('#to').value,co2=+$('#tc').value;
+ const up=+$('#up').value,uh=+$('#uh').value,uo=+$('#uo').value,uc=+$('#uc').value;
+ const flow=up*p+uh*h+uo*o,basic=uc*t.basic,tot=flow+basic,kwh=up+uh+uo,c=kwh*co2;
+ $('#costout').innerHTML=`<div class="field"><span>尖峰 ${fmt(up)}×${p}</span><b style="color:var(--label)">${fmt(up*p)}</b></div>
+  <div class="field"><span>半尖峰 ${fmt(uh)}×${h}</span><b style="color:var(--label)">${fmt(uh*h)}</b></div>
+  <div class="field"><span>離峰 ${fmt(uo)}×${o}</span><b style="color:var(--label)">${fmt(uo*o)}</b></div>
+  <div class="field"><span>基本電費 ${fmt(uc)}×${t.basic}</span><b style="color:var(--label)">${fmt(basic)}</b></div>
+  <div class="field" style="border:none"><span style="color:var(--label);font-weight:700">月總電費</span><b style="color:var(--warn);font-size:18px">$${fmt(tot)}</b></div>
+  <div class="field" style="border:none"><span>月用電 ${fmt(kwh)} 度 · 碳排</span><b style="color:var(--ok)">${fmt(c)} kg</b></div>`;}
+function initTariff(){const t=DATA.tariff;$('#tp').value=t.peak;$('#th').value=t.halfpeak;$('#to').value=t.offpeak;$('#tc').value=t.co2;
+ $('#up').value=5000;$('#uh').value=40000;$('#uo').value=46000;$('#uc').value=400;
+ ['tp','th','to','tc','up','uh','uo','uc'].forEach(id=>$('#'+id).oninput=calcCost);calcCost();}
+
+/* ---- controls ---- */
+function initControls(){
+ $('#touseg').innerHTML=TOU.map((t,i)=>`<button data-i="${i}" class="${i===2?'on':''}">${t.k}</button>`).join('');
+ document.querySelectorAll('#touseg button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#touseg button').forEach(x=>x.classList.remove('on'));b.classList.add('on');curTOU=+b.dataset.i;if(TIERMAP[TOU[curTOU].k])$('#demand').value=TIERMAP[TOU[curTOU].k];renderSolve();});
+ $('#presets').innerHTML=[['離峰',5000],['半尖峰',10000],['尖峰',13300],['日3台',12500],['夜間',8000]].map(p=>`<button data-q="${p[1]}">${p[0]} ${fmt(p[1])}</button>`).join('');
+ document.querySelectorAll('#presets button').forEach(b=>b.onclick=()=>{$('#demand').value=b.dataset.q;renderSolve();});
+ $('#demand').oninput=renderSolve;
+ $('#p1tgl').onclick=function(){allowP1=!allowP1;this.classList.toggle('on',allowP1);renderSolve();};
+ $('#pumpseg').innerHTML=DATA.order.map((k,i)=>`<button data-k="${k}" class="${i===0?'on':''}">${DATA.meta[k].label}</button>`).join('');
+ document.querySelectorAll('#pumpseg button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#pumpseg button').forEach(x=>x.classList.remove('on'));b.classList.add('on');drawCurve(b.dataset.k);});
+}
+
+/* ---- boot: try API, else fallback ---- */
+async function boot(){
+ try{
+  const ov=await getJSON('overview');connected=true;
+  $('#conn').textContent='● 已連線 PHP';$('#conn').style.color='var(--ok)';
+  // map live pump freq from API into curState
+  (ov.pumps||[]).forEach(p=>{const id=p.pump_id;if(p.live&&p.live.status==='run'&&p.live.freq_hz)curState[id]=+p.live.freq_hz;else if(id!=='P1_150HP')curState[id]=null;});
+  try{const dd=await getJSON('daily');if(dd.daily&&dd.daily.length){DATA.daily=dd.daily.map(r=>['',0,0,+r.flow_m3,+r.kwh]).map((r,i)=>{r[0]=dd.daily[i].d.slice(5);return r;});}}catch(e){}
+ }catch(e){$('#conn').textContent='● 離線示範資料';$('#conn').style.color='var(--warn)';}
+ buildStates();renderKPI();buildCur();renderSolve();renderPumps();renderGaps();
+ drawCurve(DATA.order[0]);c150=effPair('P1_150HP','P2_150HP','#c150',c150);c100=effPair('P3_100HP','P4_100HP','#c100',c100);
+ drawDaily();drawMonthly();renderVal();renderRules();renderSrc();initTariff();initControls();
+}
+boot();
+</script></body></html>
